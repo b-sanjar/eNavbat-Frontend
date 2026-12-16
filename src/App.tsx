@@ -15,6 +15,7 @@ import { ColorModeContext } from './theme/colorMode';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 
 // Patient Pages
 import PatientDashboard from './pages/patient/Dashboard';
@@ -235,6 +236,7 @@ const App: React.FC = () => {
             <Route path={ROUTES.LOGIN} element={<Login />} />
             <Route path={ROUTES.REGISTER} element={<Register />} />
             <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPassword />} />
+            <Route path={ROUTES.RESET_PASSWORD} element={<ResetPassword />} />
 
             {/* Patient Routes */}
             <Route
