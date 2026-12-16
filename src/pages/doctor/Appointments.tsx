@@ -5,6 +5,8 @@ import PageLayout from '../../components/common/PageLayout';
 import appointmentService from '../../services/appointment.service';
 import doctorService from '../../services/doctor.service';
 import authService from '../../services/auth.service';
+import AppointmentStatusActions from '../../components/appointments/AppointmentStatusActions';
+import { getStatusMeta } from '../../constants/appointmentStatus';
 import type { Appointment } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
 
@@ -56,14 +58,7 @@ const DoctorAppointments: React.FC = () => {
     <PageLayout title="Navbatlar" subtitle="Bugungi va kelasi navbatlar ro'yxati.">
       <Stack spacing={2}>
         {appointments.map((appointment) => {
-          const statusMap: Record<string, { label: string; color: 'success' | 'warning' | 'error' | 'info' }> = {
-            confirmed: { label: 'Tasdiqlangan', color: 'success' },
-            completed: { label: 'Bajarilgan', color: 'success' },
-            pending: { label: 'Kutilmoqda', color: 'warning' },
-            cancelled: { label: 'Bekor qilindi', color: 'error' },
-            no_show: { label: 'Kelmagan', color: 'info' },
-          };
-          const status = statusMap[appointment.status] ?? { label: appointment.status, color: 'info' };
+          const status = getStatusMeta(appointment.status);
           return (
             <Card key={appointment.id} variant="outlined" onClick={() => setSelected(appointment)} sx={{ cursor: 'pointer' }}>
               <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -101,9 +96,17 @@ const DoctorAppointments: React.FC = () => {
               <Typography variant="subtitle2">Bo'lim: <strong>{selected.department?.name ?? '—'}</strong></Typography>
               <Typography variant="subtitle2">Sana: <strong>{selected.date}</strong></Typography>
               <Typography variant="subtitle2">Vaqt: <strong>{selected.time}</strong></Typography>
-              <Typography variant="subtitle2">Status: <strong>{selected.status}</strong></Typography>
+              <Typography variant="subtitle2">Holat: <strong>{getStatusMeta(selected.status).label}</strong></Typography>
               <Typography variant="subtitle2">Izoh: <strong>{selected.notes ?? '—'}</strong></Typography>
             </Box>
+            <AppointmentStatusActions
+              appointment={selected}
+              mode="staff"
+              onChanged={(updated) => {
+                setAppointments((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                setSelected(updated);
+              }}
+            />
           </DialogContent>
         )}
         <DialogActions>

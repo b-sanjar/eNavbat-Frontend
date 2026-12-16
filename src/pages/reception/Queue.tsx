@@ -3,6 +3,8 @@ import { Stack, Card, CardContent, Typography, Chip, Dialog, DialogTitle, Dialog
 import { Delete } from '@mui/icons-material';
 import PageLayout from '../../components/common/PageLayout';
 import appointmentService from '../../services/appointment.service';
+import AppointmentStatusActions from '../../components/appointments/AppointmentStatusActions';
+import { getStatusMeta } from '../../constants/appointmentStatus';
 import type { Appointment } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
 
@@ -48,14 +50,7 @@ const ReceptionQueue: React.FC = () => {
     <PageLayout title="Navbatlar" subtitle="Registratura navbatlari real-time holatda.">
       <Stack spacing={2}>
         {queue.map((item, index) => {
-          const statusMap: Record<string, { label: string; color: 'warning' | 'success' | 'error' | 'info' }> = {
-            pending: { label: 'Kutilmoqda', color: 'warning' },
-            confirmed: { label: 'Qabulda', color: 'success' },
-            completed: { label: 'Bajarildi', color: 'success' },
-            cancelled: { label: 'Bekor qilindi', color: 'error' },
-            no_show: { label: 'Kelmagan', color: 'info' },
-          };
-          const status = statusMap[item.status] ?? { label: item.status, color: 'info' };
+          const status = getStatusMeta(item.status);
           return (
             <Card key={item.id} variant="outlined" onClick={() => setSelected(item)} sx={{ cursor: 'pointer' }}>
               <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -92,9 +87,17 @@ const ReceptionQueue: React.FC = () => {
               <Typography variant="subtitle2">Bo'lim: <strong>{selected.department?.name ?? '—'}</strong></Typography>
               <Typography variant="subtitle2">Sana: <strong>{selected.date}</strong></Typography>
               <Typography variant="subtitle2">Vaqt: <strong>{selected.time}</strong></Typography>
-              <Typography variant="subtitle2">Status: <strong>{selected.status}</strong></Typography>
+              <Typography variant="subtitle2">Holat: <strong>{getStatusMeta(selected.status).label}</strong></Typography>
               <Typography variant="subtitle2">Izoh: <strong>{selected.notes ?? '—'}</strong></Typography>
             </Box>
+            <AppointmentStatusActions
+              appointment={selected}
+              mode="staff"
+              onChanged={(updated) => {
+                setQueue((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                setSelected(updated);
+              }}
+            />
           </DialogContent>
         )}
         <DialogActions>

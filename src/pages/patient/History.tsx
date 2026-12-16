@@ -4,6 +4,7 @@ import { Delete } from '@mui/icons-material';
 import PageLayout from '../../components/common/PageLayout';
 import appointmentService from '../../services/appointment.service';
 import authService from '../../services/auth.service';
+import { getStatusMeta } from '../../constants/appointmentStatus';
 import type { Appointment } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
 
@@ -57,12 +58,7 @@ const PatientHistory: React.FC = () => {
     >
       <Stack spacing={2}>
         {history.map((item) => {
-          const statusMap: Record<string, { label: string; color: 'success' | 'error' | 'info' }> = {
-            completed: { label: 'Bajarildi', color: 'success' },
-            cancelled: { label: 'Bekor qilindi', color: 'error' },
-            no_show: { label: 'Kelmagan', color: 'info' },
-          };
-          const status = statusMap[item.status] ?? { label: item.status, color: 'info' };
+          const status = getStatusMeta(item.status);
           return (
             <Card key={item.id} variant="outlined" onClick={() => setSelected(item)} sx={{ cursor: 'pointer' }}>
               <CardContent sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
