@@ -64,19 +64,9 @@ const Login: React.FC = () => {
             <TextField fullWidth label="Parol" name="password" type={showPassword ? 'text' : 'password'} value={formData.password} onChange={handleChange} required InputProps={{ endAdornment: (<InputAdornment position="end"><IconButton onClick={() => setShowPassword(!showPassword)} edge="end">{showPassword ? <VisibilityOff /> : <Visibility />}</IconButton></InputAdornment>) }} sx={{ mb: 3, '& .MuiOutlinedInput-root': { borderRadius: 2, transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-2px)' }, '&.Mui-focused': { transform: 'translateY(-2px)', boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.2)}` } } }} />
             <Button type="submit" fullWidth variant="contained" size="large" startIcon={<LoginIcon />} sx={{ py: 1.8, borderRadius: 2, fontSize: '1.05rem', fontWeight: 700, textTransform: 'none', background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`, boxShadow: `0 12px 30px ${alpha(theme.palette.primary.main, 0.35)}`, transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)', '&:hover': { transform: 'translateY(-3px) scale(1.02)', boxShadow: `0 16px 40px ${alpha(theme.palette.primary.main, 0.45)}` } }}>Tizimga kirish</Button>
             <Box sx={{ mt: 3, textAlign: 'center' }}>
-              <Link
-                component={RouterLink}
-                to={ROUTES.FORGOT_PASSWORD}
-                sx={{
-                  color: theme.palette.primary.main,
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  transition: 'all 0.3s ease',
-                  '&:hover': { textDecoration: 'underline' },
-                }}
-              >
-                Parolni unutdingizmi?
-              </Link>
+              <Typography variant="body2" color="text.secondary">
+                Parolni unutdingizmi? Klinika administratoriga murojaat qiling, u yangi parol o'rnatib beradi.
+              </Typography>
             </Box>
             <Box sx={{ mt: 2.5, textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary">

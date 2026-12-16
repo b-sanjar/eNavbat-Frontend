@@ -56,23 +56,6 @@ class AuthService {
     throw new Error('Failed to refresh token');
   }
 
-  /** Asks the API to email a password reset link. The answer is the same whether or not the account exists. */
-  async forgotPassword(email: string): Promise<{ message: string }> {
-    const response = await apiService.post<ApiResponse<{ message: string }>>(
-      '/auth/forgot-password',
-      { email }
-    );
-    return response.data;
-  }
-
-  /** Sets a new password with the token from the emailed link. */
-  async resetPassword(token: string, password: string): Promise<void> {
-    await apiService.post<ApiResponse<{ ok: boolean }>>('/auth/reset-password', {
-      token,
-      password,
-    });
-  }
-
   private saveAuthData(data: AuthResponse): void {
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);

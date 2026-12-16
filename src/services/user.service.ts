@@ -16,6 +16,11 @@ class UserService {
     const response = await apiService.put<ApiResponse<User>>(`/users/${id}`, data);
     return response.data;
   }
+
+  /** Admin only: sets a new password for a user who has forgotten theirs. */
+  async setPassword(id: string, password: string): Promise<void> {
+    await apiService.put<ApiResponse<{ ok: boolean }>>(`/users/${id}/password`, { password });
+  }
 }
 
 export default new UserService();
