@@ -1,6 +1,6 @@
 import axios from 'axios';
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { API_BASE_URL, TOKEN_KEY, REFRESH_TOKEN_KEY } from '../constants/config';
+import { API_BASE_URL, TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY } from '../constants/config';
 
 class ApiService {
   private axiosInstance: AxiosInstance;
@@ -39,10 +39,7 @@ class ApiService {
         const originalRequest = error.config;
         const requestUrl = (originalRequest?.url ?? '').toString();
         const isAuthRequest =
-          requestUrl.includes('/auth/login') ||
-          requestUrl.includes('/auth/register') ||
-          requestUrl.includes('/auth/forgot-password') ||
-          requestUrl.includes('/auth/reset-password');
+          requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
         if (isAuthRequest) {
           return Promise.reject(error);
         }
@@ -70,6 +67,7 @@ class ApiService {
           } catch (refreshError) {
             localStorage.removeItem(TOKEN_KEY);
             localStorage.removeItem(REFRESH_TOKEN_KEY);
+            localStorage.removeItem(USER_KEY);
             window.location.href = '/login';
             return Promise.reject(refreshError);
           }

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { toast, type ToastOptions } from 'react-toastify';
+import { describeApiError } from './apiErrors';
 
 const DEFAULT_OPTIONS: ToastOptions = {
   position: 'top-right',
@@ -19,15 +20,21 @@ export const notifyError = (message: string, options?: ToastOptions) =>
 export const notifyInfo = (message: string, options?: ToastOptions) =>
   toast.info(message, { ...DEFAULT_OPTIONS, ...options });
 
+/**
+ * Message to show when something fails. API errors become short Uzbek text;
+ * errors thrown by the app itself keep their own (already Uzbek) message.
+ */
 export const getErrorMessage = (error: unknown, fallback: string) => {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data;
-    if (data && typeof data === 'object' && 'message' in data) {
-      const message = (data as { message?: unknown }).message;
-      if (typeof message === 'string' && message.trim().length > 0) {
-        return message;
-      }
-    }
+    const message =
+      data && typeof data === 'object' && 'message' in data && typeof (data as { message?: unknown }).message === 'string'
+        ? (data as { message: string }).message
+        : undefined;
+    return describeApiError(
+      { status: error.response?.status, message, timedOut: error.code === 'ECONNABORTED' },
+      fallback
+    );
   }
 
   if (error instanceof Error && error.message.trim().length > 0) {
