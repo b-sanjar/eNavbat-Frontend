@@ -17,6 +17,49 @@ class ApiService {
     this.setupInterceptors();
   }
 
+  /** The refresh in progress, shared by every request that got a 401 meanwhile. */
+  private refreshing: Promise<string> | null = null;
+
+  /**
+   * Gets a new access token. Each refresh token works only once, so requests
+   * that fail together share one refresh, and the new refresh token is saved.
+   */
+  private refreshAccessToken(): Promise<string> {
+    if (!this.refreshing) {
+      this.refreshing = this.requestNewTokens().finally(() => {
+        this.refreshing = null;
+      });
+    }
+    return this.refreshing;
+  }
+
+  private async requestNewTokens(retried = false): Promise<string> {
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+    if (!refreshToken) {
+      throw new Error('No refresh token');
+    }
+    try {
+      const response = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+      const token = response.data?.data?.token;
+      if (!token) {
+        throw new Error('Invalid refresh response');
+      }
+      localStorage.setItem(TOKEN_KEY, token);
+      const nextRefreshToken = response.data?.data?.refreshToken;
+      if (nextRefreshToken) {
+        localStorage.setItem(REFRESH_TOKEN_KEY, nextRefreshToken);
+      }
+      return token;
+    } catch (error) {
+      // Another tab may have just used this refresh token and saved a newer one.
+      const latest = localStorage.getItem(REFRESH_TOKEN_KEY);
+      if (!retried && latest && latest !== refreshToken) {
+        return this.requestNewTokens(true);
+      }
+      throw error;
+    }
+  }
+
   private setupInterceptors() {
     // Request interceptor
     this.axiosInstance.interceptors.request.use(
@@ -44,24 +87,11 @@ class ApiService {
           return Promise.reject(error);
         }
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
           originalRequest._retry = true;
 
           try {
-            const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
-            if (!refreshToken) {
-              throw new Error('No refresh token');
-            }
-            const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-              refreshToken,
-            });
-
-            const token = response.data?.data?.token;
-            if (!token) {
-              throw new Error('Invalid refresh response');
-            }
-            localStorage.setItem(TOKEN_KEY, token);
-
+            const token = await this.refreshAccessToken();
             originalRequest.headers.Authorization = `Bearer ${token}`;
             return this.axiosInstance(originalRequest);
           } catch (refreshError) {

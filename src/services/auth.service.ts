@@ -36,20 +36,25 @@ class AuthService {
 
   async logout(): Promise<void> {
     try {
-      await apiService.post('/auth/logout');
+      // Sends the refresh token so the server stops accepting it.
+      await apiService.post('/auth/logout', { refreshToken: localStorage.getItem(REFRESH_TOKEN_KEY) ?? undefined });
     } finally {
       this.clearAuthData();
     }
   }
 
   async refreshToken(refreshToken: string): Promise<string> {
-    const response = await apiService.post<ApiResponse<{ token: string }>>(
+    const response = await apiService.post<ApiResponse<{ token: string; refreshToken?: string }>>(
       '/auth/refresh',
       { refreshToken }
     );
-    
+
     if (response.success && response.data) {
       localStorage.setItem(TOKEN_KEY, response.data.token);
+      // Refresh tokens work once; keep the new one for next time.
+      if (response.data.refreshToken) {
+        localStorage.setItem(REFRESH_TOKEN_KEY, response.data.refreshToken);
+      }
       return response.data.token;
     }
     
