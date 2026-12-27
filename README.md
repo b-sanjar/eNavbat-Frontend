@@ -37,10 +37,11 @@ npm run dev            # http://localhost:5173
 | `npm run dev` | Start the dev server with hot reload |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript checks for the app and the build config |
+| `npm test` | Vitest and React Testing Library tests (`npm run test:watch` while working) |
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 
-CI runs lint, typecheck and build on Node 20 and 22 for every push to `main` and every pull
+CI runs lint, typecheck, tests and build on Node 20 and 22 for every push to `main` and every pull
 request.
 
 ## Roles and pages
