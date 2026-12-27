@@ -17,7 +17,7 @@ token refresh, react-router 7, Recharts for statistics.
 
 ## Run it locally
 
-Needs Node 20 or newer and a running API (see the API's README).
+Needs Node 22 or newer and a running API (see the API's README).
 
 ```bash
 npm ci
@@ -41,7 +41,7 @@ npm run dev            # http://localhost:5173
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Serve the production build locally |
 
-CI runs lint, typecheck, tests and build on Node 20 and 22 for every push to `main` and every pull
+CI runs lint, typecheck, tests and build on Node 22 and 24 for every push to `main` and every pull
 request.
 
 ## Roles and pages
