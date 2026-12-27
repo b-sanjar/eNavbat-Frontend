@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Container,
   Paper,
@@ -18,51 +20,51 @@ import { useAppDispatch } from '../../hooks/redux';
 import { setCredentials, setLoading } from '../../store/authSlice';
 import authService from '../../services/auth.service';
 import { USER_ROLES } from '../../types';
-import type { RegisterData } from '../../types';
 import { ROUTES } from '../../constants/config';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
+import { registerSchema, type RegisterForm } from '../../validation/forms';
 
 const Register: React.FC = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
 
-  const [formData, setFormData] = useState<RegisterData>({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    password: '',
-    role: USER_ROLES.PATIENT,
-    dateOfBirth: '',
-    gender: 'male',
-  });
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<RegisterForm>({
+    resolver: zodResolver(registerSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: '',
+      phone: '',
+      dateOfBirth: '',
+      gender: 'male',
+      password: '',
+      confirmPassword: '',
+    },
+  });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+  const onSubmit = async (values: RegisterForm) => {
+    const { firstName, lastName, email, phone, gender, password, dateOfBirth } = values;
     setError('');
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    if (formData.password !== confirmPassword) {
-      const message = 'Parollar bir xil emas';
-      setError(message);
-      notifyError(message);
-      return;
-    }
-
     dispatch(setLoading(true));
 
     try {
-      const response = await authService.register(formData);
+      const response = await authService.register({
+        firstName,
+        lastName,
+        email,
+        phone,
+        gender,
+        password,
+        role: USER_ROLES.PATIENT,
+        ...(dateOfBirth ? { dateOfBirth } : {}),
+      });
       dispatch(setCredentials({ user: response.user, token: response.token }));
       notifySuccess('Ro‘yxatdan o‘tish muvaffaqiyatli');
       const roleRoutes: Record<string, string> = {
@@ -79,6 +81,13 @@ const Register: React.FC = () => {
     } finally {
       dispatch(setLoading(false));
     }
+  };
+
+  /** Props that connect a text field to the form and show its error under it. */
+  const field = (name: keyof RegisterForm) => {
+    // MUI wants the input's ref on inputRef, not on the outer element.
+    const { ref, ...rest } = register(name);
+    return { ...rest, inputRef: ref, error: Boolean(errors[name]), helperText: errors[name]?.message ?? ' ' };
   };
 
   return (
@@ -99,23 +108,19 @@ const Register: React.FC = () => {
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box sx={{ display: 'flex', gap: 2 }}>
               <TextField
                 fullWidth
                 label="Ism"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleChange}
+                {...field('firstName')}
                 required
               />
               <TextField
                 fullWidth
                 label="Familiya"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleChange}
+                {...field('lastName')}
                 required
               />
             </Box>
@@ -124,18 +129,15 @@ const Register: React.FC = () => {
               <TextField
                 fullWidth
                 label="Email"
-                name="email"
+                {...field('email')}
                 type="email"
-                value={formData.email}
-                onChange={handleChange}
+                autoComplete="email"
                 required
               />
               <TextField
                 fullWidth
                 label="Telefon"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
+                {...field('phone')}
                 required
                 placeholder="+998 90 123 45 67"
               />
@@ -145,19 +147,16 @@ const Register: React.FC = () => {
               <TextField
                 fullWidth
                 label="Tug'ilgan sana"
-                name="dateOfBirth"
+                {...field('dateOfBirth')}
                 type="date"
-                value={formData.dateOfBirth}
-                onChange={handleChange}
                 InputLabelProps={{ shrink: true }}
               />
               <TextField
                 fullWidth
                 select
                 label="Jins"
-                name="gender"
-                value={formData.gender}
-                onChange={handleChange}
+                defaultValue="male"
+                {...field('gender')}
               >
                 <MenuItem value="male">Erkak</MenuItem>
                 <MenuItem value="female">Ayol</MenuItem>
@@ -167,10 +166,9 @@ const Register: React.FC = () => {
             <TextField
               fullWidth
               label="Parol"
-              name="password"
+              {...field('password')}
               type={showPassword ? 'text' : 'password'}
-              value={formData.password}
-              onChange={handleChange}
+              autoComplete="new-password"
               required
               InputProps={{
                 endAdornment: (
@@ -178,6 +176,7 @@ const Register: React.FC = () => {
                     <IconButton
                       onClick={() => setShowPassword(!showPassword)}
                       edge="end"
+                      aria-label={showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"}
                     >
                       {showPassword ? <VisibilityOff /> : <Visibility />}
                     </IconButton>
@@ -190,8 +189,8 @@ const Register: React.FC = () => {
               fullWidth
               label="Parolni tasdiqlash"
               type={showPassword ? 'text' : 'password'}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              {...field('confirmPassword')}
               required
             />
           </Box>
@@ -201,9 +200,10 @@ const Register: React.FC = () => {
             fullWidth
             variant="contained"
             size="large"
+            disabled={isSubmitting}
             sx={{ mt: 3, mb: 2 }}
           >
-            Ro'yxatdan o'tish
+            {isSubmitting ? 'Yuborilmoqda...' : "Ro'yxatdan o'tish"}
           </Button>
 
           <Box sx={{ textAlign: 'center' }}>

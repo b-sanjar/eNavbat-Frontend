@@ -3,32 +3,39 @@ import { Container, Paper, TextField, Button, Typography, Box, Link, Alert, Inpu
 import { alpha } from '@mui/material/styles';
 import { Visibility, VisibilityOff, LocalHospital, AutoAwesome, Login as LoginIcon } from '@mui/icons-material';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useAppDispatch } from '../../hooks/redux';
 import { setCredentials, setLoading } from '../../store/authSlice';
 import authService from '../../services/auth.service';
 import { ROUTES } from '../../constants/config';
-import { USER_ROLES, type LoginCredentials } from '../../types';
+import { USER_ROLES } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
+import { loginSchema, type LoginForm } from '../../validation/forms';
 
 const Login: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const [formData, setFormData] = useState<LoginCredentials>({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginForm>({ resolver: zodResolver(loginSchema), mode: 'onTouched', defaultValues: { email: '', password: '' } });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setError('');
+  /** Props that connect a text field to the form and show its error under it. */
+  const field = (name: keyof LoginForm) => {
+    const { ref, ...rest } = register(name);
+    return { ...rest, inputRef: ref, error: Boolean(errors[name]), helperText: errors[name]?.message };
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (credentials: LoginForm) => {
     setError('');
     dispatch(setLoading(true));
     try {
-      const response = await authService.login(formData);
+      const response = await authService.login(credentials);
       dispatch(setCredentials({ user: response.user, token: response.token }));
       notifySuccess('Tizimga muvaffaqiyatli kirdingiz');
       const roleRoutes: Record<string, string> = {
@@ -59,10 +66,10 @@ const Login: React.FC = () => {
             <Typography variant="h6" sx={{ color: theme.palette.text.secondary, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}><AutoAwesome sx={{ fontSize: 20, color: theme.palette.primary.main }} />Tizimga xush kelibsiz</Typography>
           </Box>
           {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 2, animation: 'scaleIn 0.3s ease' }}>{error}</Alert>}
-          <form onSubmit={handleSubmit}>
-            <TextField fullWidth label="Email" name="email" type="email" value={formData.email} onChange={handleChange} required sx={{ mb: 2.5, '& .MuiOutlinedInput-root': { borderRadius: 2, transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-2px)' }, '&.Mui-focused': { transform: 'translateY(-2px)', boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.2)}` } } }} />
-            <TextField fullWidth label="Parol" name="password" type={showPassword ? 'text' : 'password'} value={formData.password} onChange={handleChange} required InputProps={{ endAdornment: (<InputAdornment position="end"><IconButton onClick={() => setShowPassword(!showPassword)} edge="end">{showPassword ? <VisibilityOff /> : <Visibility />}</IconButton></InputAdornment>) }} sx={{ mb: 3, '& .MuiOutlinedInput-root': { borderRadius: 2, transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-2px)' }, '&.Mui-focused': { transform: 'translateY(-2px)', boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.2)}` } } }} />
-            <Button type="submit" fullWidth variant="contained" size="large" startIcon={<LoginIcon />} sx={{ py: 1.8, borderRadius: 2, fontSize: '1.05rem', fontWeight: 700, textTransform: 'none', background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`, boxShadow: `0 12px 30px ${alpha(theme.palette.primary.main, 0.35)}`, transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)', '&:hover': { transform: 'translateY(-3px) scale(1.02)', boxShadow: `0 16px 40px ${alpha(theme.palette.primary.main, 0.45)}` } }}>Tizimga kirish</Button>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+            <TextField fullWidth label="Email" {...field('email')} type="email" autoComplete="email" required sx={{ mb: 2.5, '& .MuiOutlinedInput-root': { borderRadius: 2, transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-2px)' }, '&.Mui-focused': { transform: 'translateY(-2px)', boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.2)}` } } }} />
+            <TextField fullWidth label="Parol" {...field('password')} type={showPassword ? 'text' : 'password'} autoComplete="current-password" required InputProps={{ endAdornment: (<InputAdornment position="end"><IconButton onClick={() => setShowPassword(!showPassword)} edge="end" aria-label={showPassword ? 'Parolni yashirish' : "Parolni ko'rsatish"}>{showPassword ? <VisibilityOff /> : <Visibility />}</IconButton></InputAdornment>) }} sx={{ mb: 3, '& .MuiOutlinedInput-root': { borderRadius: 2, transition: 'all 0.3s ease', '&:hover': { transform: 'translateY(-2px)' }, '&.Mui-focused': { transform: 'translateY(-2px)', boxShadow: `0 8px 20px ${alpha(theme.palette.primary.main, 0.2)}` } } }} />
+            <Button type="submit" fullWidth variant="contained" size="large" startIcon={<LoginIcon />} disabled={isSubmitting} sx={{ py: 1.8, borderRadius: 2, fontSize: '1.05rem', fontWeight: 700, textTransform: 'none', background: `linear-gradient(135deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`, boxShadow: `0 12px 30px ${alpha(theme.palette.primary.main, 0.35)}`, transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)', '&:hover': { transform: 'translateY(-3px) scale(1.02)', boxShadow: `0 16px 40px ${alpha(theme.palette.primary.main, 0.45)}` } }}>{isSubmitting ? 'Kirilmoqda...' : 'Tizimga kirish'}</Button>
             <Box sx={{ mt: 3, textAlign: 'center' }}>
               <Typography variant="body2" color="text.secondary">
                 Parolni unutdingizmi? Klinika administratoriga murojaat qiling, u yangi parol o'rnatib beradi.
