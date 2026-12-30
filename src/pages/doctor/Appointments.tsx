@@ -3,41 +3,27 @@ import { Stack, Card, CardContent, Typography, Chip, Dialog, DialogTitle, Dialog
 import { Delete } from '@mui/icons-material';
 import PageLayout from '../../components/common/PageLayout';
 import appointmentService from '../../services/appointment.service';
-import doctorService from '../../services/doctor.service';
 import authService from '../../services/auth.service';
 import AppointmentStatusActions from '../../components/appointments/AppointmentStatusActions';
 import { getStatusMeta } from '../../constants/appointmentStatus';
+import QueryState from '../../components/common/QueryState';
+import { appointmentKeys, useAppointmentCache, useDoctorAppointments } from '../../hooks/useAppointmentQueries';
 import type { Appointment } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
 
 const DoctorAppointments: React.FC = () => {
-  const [appointments, setAppointments] = React.useState<Appointment[]>([]);
   const [selected, setSelected] = React.useState<Appointment | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const loadAppointments = async () => {
-      const user = authService.getUser();
-      if (!user?.id) {
-        setAppointments([]);
-        return;
-      }
-      try {
-        const doctorProfile = await doctorService.getDoctorByUser(user.id);
-        const data = await appointmentService.getDoctorAppointments(doctorProfile.id);
-        setAppointments(data);
-      } catch {
-        setAppointments([]);
-      }
-    };
-    loadAppointments();
-  }, []);
+  const userId = authService.getUser()?.id;
+  const query = useDoctorAppointments(userId);
+  const cache = useAppointmentCache(appointmentKeys.doctor(userId ?? ''));
+  const appointments = query.data ?? [];
 
   const deleteAppointmentById = async (appointmentId: string) => {
     setDeletingId(appointmentId);
     try {
       await appointmentService.deleteAppointment(appointmentId);
-      setAppointments((prev) => prev.filter((item) => item.id !== appointmentId));
+      cache.remove(appointmentId);
       if (selected?.id === appointmentId) {
         setSelected(null);
       }
@@ -56,35 +42,43 @@ const DoctorAppointments: React.FC = () => {
 
   return (
     <PageLayout title="Navbatlar" subtitle="Bugungi va kelasi navbatlar ro'yxati.">
-      <Stack spacing={2}>
-        {appointments.map((appointment) => {
-          const status = getStatusMeta(appointment.status);
-          return (
-            <Card key={appointment.id} variant="outlined" onClick={() => setSelected(appointment)} sx={{ cursor: 'pointer' }}>
-              <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-                <Typography variant="h6">
-                  {`${appointment.patient?.firstName ?? 'Bemor'} ${appointment.patient?.lastName ?? ''}`.trim()}
-                </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                  <Chip label={`${appointment.date} ${appointment.time} • ${status.label}`} color={status.color} />
-                  <IconButton
-                    color="error"
-                    size="small"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void deleteAppointmentById(appointment.id);
-                    }}
-                    disabled={deletingId === appointment.id}
-                    aria-label="Navbatni o‘chirish"
-                  >
-                    <Delete fontSize="small" />
-                  </IconButton>
-                </Box>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </Stack>
+      <QueryState
+        isPending={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        isEmpty={appointments.length === 0}
+        emptyText="Sizga hali navbat yozilmagan."
+      >
+        <Stack spacing={2}>
+          {appointments.map((appointment) => {
+            const status = getStatusMeta(appointment.status);
+            return (
+              <Card key={appointment.id} variant="outlined" onClick={() => setSelected(appointment)} sx={{ cursor: 'pointer' }}>
+                <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Typography variant="h6">
+                    {`${appointment.patient?.firstName ?? 'Bemor'} ${appointment.patient?.lastName ?? ''}`.trim()}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                    <Chip label={`${appointment.date} ${appointment.time} • ${status.label}`} color={status.color} />
+                    <IconButton
+                      color="error"
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void deleteAppointmentById(appointment.id);
+                      }}
+                      disabled={deletingId === appointment.id}
+                      aria-label="Navbatni o‘chirish"
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Box>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </Stack>
+      </QueryState>
 
       <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} fullWidth maxWidth="sm">
         <DialogTitle>Navbat tafsilotlari</DialogTitle>
@@ -103,7 +97,7 @@ const DoctorAppointments: React.FC = () => {
               appointment={selected}
               mode="staff"
               onChanged={(updated) => {
-                setAppointments((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                cache.replace(updated);
                 setSelected(updated);
               }}
             />

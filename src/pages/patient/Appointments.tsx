@@ -4,33 +4,21 @@ import { CalendarMonth, Add } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import PageLayout from '../../components/common/PageLayout';
 import { ROUTES } from '../../constants/config';
-import appointmentService from '../../services/appointment.service';
 import authService from '../../services/auth.service';
 import AppointmentStatusActions from '../../components/appointments/AppointmentStatusActions';
-import { getStatusMeta } from '../../constants/appointmentStatus';
+import { getStatusMeta, isActiveStatus } from '../../constants/appointmentStatus';
+import QueryState from '../../components/common/QueryState';
+import { appointmentKeys, useAppointmentCache, usePatientAppointments } from '../../hooks/useAppointmentQueries';
 import type { Appointment } from '../../types';
 
 const PatientAppointments: React.FC = () => {
   const navigate = useNavigate();
-  const [appointments, setAppointments] = React.useState<Appointment[]>([]);
   const [selected, setSelected] = React.useState<Appointment | null>(null);
-
-  React.useEffect(() => {
-    const loadAppointments = async () => {
-      const user = authService.getUser();
-      if (!user?.id) {
-        setAppointments([]);
-        return;
-      }
-      try {
-        const data = await appointmentService.getPatientAppointments(user.id);
-        setAppointments(data.filter((item) => ['pending', 'confirmed'].includes(item.status)));
-      } catch {
-        setAppointments([]);
-      }
-    };
-    loadAppointments();
-  }, []);
+  const userId = authService.getUser()?.id;
+  const query = usePatientAppointments(userId);
+  const cache = useAppointmentCache(appointmentKeys.patient(userId ?? ''));
+  // This page lists upcoming visits; finished and cancelled ones are on the history page.
+  const appointments = (query.data ?? []).filter((item) => isActiveStatus(item.status));
 
   return (
     <PageLayout
@@ -46,29 +34,37 @@ const PatientAppointments: React.FC = () => {
         </Button>
       }
     >
-      <Stack spacing={2}>
-        {appointments.map((appointment) => {
-          const status = getStatusMeta(appointment.status);
-          return (
-            <Card key={appointment.id} variant="outlined" onClick={() => setSelected(appointment)} sx={{ cursor: 'pointer' }}>
-              <CardContent>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-                  <Box>
-                    <Typography variant="h6">{`Dr. ${appointment.doctor?.firstName ?? ''} ${appointment.doctor?.lastName ?? ''}`.trim()}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {appointment.doctor?.specialization ?? '—'}
-                    </Typography>
+      <QueryState
+        isPending={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        isEmpty={appointments.length === 0}
+        emptyText="Sizda kelgusi navbatlar yo‘q. Yangi navbat olish uchun yuqoridagi tugmani bosing."
+      >
+        <Stack spacing={2}>
+          {appointments.map((appointment) => {
+            const status = getStatusMeta(appointment.status);
+            return (
+              <Card key={appointment.id} variant="outlined" onClick={() => setSelected(appointment)} sx={{ cursor: 'pointer' }}>
+                <CardContent>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+                    <Box>
+                      <Typography variant="h6">{`Dr. ${appointment.doctor?.firstName ?? ''} ${appointment.doctor?.lastName ?? ''}`.trim()}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {appointment.doctor?.specialization ?? '—'}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                      <Chip icon={<CalendarMonth />} label={`${appointment.date} ${appointment.time}`} />
+                      <Chip label={status.label} color={status.color} />
+                    </Box>
                   </Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <Chip icon={<CalendarMonth />} label={`${appointment.date} ${appointment.time}`} />
-                    <Chip label={status.label} color={status.color} />
-                  </Box>
-                </Box>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </Stack>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </Stack>
+      </QueryState>
 
       <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} fullWidth maxWidth="sm">
         <DialogTitle>Navbat tafsilotlari</DialogTitle>
@@ -88,7 +84,7 @@ const PatientAppointments: React.FC = () => {
               mode="patient"
               onChanged={(updated) => {
                 // Cancelled visits move to the history page.
-                setAppointments((prev) => prev.filter((item) => item.id !== updated.id));
+                cache.replace(updated);
                 setSelected(null);
               }}
             />

@@ -5,31 +5,23 @@ import PageLayout from '../../components/common/PageLayout';
 import appointmentService from '../../services/appointment.service';
 import AppointmentStatusActions from '../../components/appointments/AppointmentStatusActions';
 import { getStatusMeta } from '../../constants/appointmentStatus';
+import QueryState from '../../components/common/QueryState';
+import { appointmentKeys, useAppointmentCache, useTodayAppointments } from '../../hooks/useAppointmentQueries';
 import type { Appointment } from '../../types';
 import { getErrorMessage, notifyError, notifySuccess } from '../../utils/toast';
 
 const ReceptionQueue: React.FC = () => {
-  const [queue, setQueue] = React.useState<Appointment[]>([]);
   const [selected, setSelected] = React.useState<Appointment | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    const loadQueue = async () => {
-      try {
-        const data = await appointmentService.getTodayAppointments();
-        setQueue(data);
-      } catch {
-        setQueue([]);
-      }
-    };
-    loadQueue();
-  }, []);
+  const query = useTodayAppointments();
+  const cache = useAppointmentCache(appointmentKeys.today());
+  const queue = query.data ?? [];
 
   const deleteAppointmentById = async (appointmentId: string) => {
     setDeletingId(appointmentId);
     try {
       await appointmentService.deleteAppointment(appointmentId);
-      setQueue((prev) => prev.filter((item) => item.id !== appointmentId));
+      cache.remove(appointmentId);
       if (selected?.id === appointmentId) {
         setSelected(null);
       }
@@ -48,33 +40,41 @@ const ReceptionQueue: React.FC = () => {
 
   return (
     <PageLayout title="Navbatlar" subtitle="Registratura navbatlari real-time holatda.">
-      <Stack spacing={2}>
-        {queue.map((item, index) => {
-          const status = getStatusMeta(item.status);
-          return (
-            <Card key={item.id} variant="outlined" onClick={() => setSelected(item)} sx={{ cursor: 'pointer' }}>
-              <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-                <Typography variant="h6">A-{index + 1} • {`${item.patient?.firstName ?? 'Bemor'} ${item.patient?.lastName ?? ''}`.trim()}</Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Chip label={status.label} color={status.color} />
-                  <IconButton
-                    color="error"
-                    size="small"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void deleteAppointmentById(item.id);
-                    }}
-                    disabled={deletingId === item.id}
-                    aria-label="Navbatni o‘chirish"
-                  >
-                    <Delete fontSize="small" />
-                  </IconButton>
-                </Box>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </Stack>
+      <QueryState
+        isPending={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        isEmpty={queue.length === 0}
+        emptyText="Bugun navbat yo‘q."
+      >
+        <Stack spacing={2}>
+          {queue.map((item, index) => {
+            const status = getStatusMeta(item.status);
+            return (
+              <Card key={item.id} variant="outlined" onClick={() => setSelected(item)} sx={{ cursor: 'pointer' }}>
+                <CardContent sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <Typography variant="h6">A-{index + 1} • {`${item.patient?.firstName ?? 'Bemor'} ${item.patient?.lastName ?? ''}`.trim()}</Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Chip label={status.label} color={status.color} />
+                    <IconButton
+                      color="error"
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void deleteAppointmentById(item.id);
+                      }}
+                      disabled={deletingId === item.id}
+                      aria-label="Navbatni o‘chirish"
+                    >
+                      <Delete fontSize="small" />
+                    </IconButton>
+                  </Box>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </Stack>
+      </QueryState>
 
       <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} fullWidth maxWidth="sm">
         <DialogTitle>Navbat tafsilotlari</DialogTitle>
@@ -94,7 +94,7 @@ const ReceptionQueue: React.FC = () => {
               appointment={selected}
               mode="staff"
               onChanged={(updated) => {
-                setQueue((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+                cache.replace(updated);
                 setSelected(updated);
               }}
             />

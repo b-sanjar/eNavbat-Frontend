@@ -3,6 +3,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import authReducer from '../store/authSlice';
 import type { User } from '../types';
 
@@ -23,7 +24,10 @@ export const renderPage = (element: React.ReactNode, { user = null, path = '/', 
       auth: { user, token: user ? 'test-token' : null, isAuthenticated: Boolean(user), loading: false },
     },
   });
+  // A fresh cache per test, without retries, so failures show at once.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
+    <QueryClientProvider client={queryClient}>
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
@@ -34,8 +38,9 @@ export const renderPage = (element: React.ReactNode, { user = null, path = '/', 
         </Routes>
       </MemoryRouter>
     </Provider>
+    </QueryClientProvider>
   );
-  return { store, ...view };
+  return { store, queryClient, ...view };
 };
 
 export const testUser = (role: User['role']): User =>
